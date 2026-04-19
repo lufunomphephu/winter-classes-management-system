@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Winter Classes Management System</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: #eef0f5; }
+.hidden { display: none !important; }
+.auth-page { display:flex; justify-content:center; align-items:center; min-height:100vh; background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%); }
+.auth-card { background:white; padding:36px 32px; border-radius:16px; width:360px; box-shadow:0 20px 60px rgba(0,0,0,0.3); text-align:center; }
+.auth-card h2 { margin:0 0 4px; color:#1a1a2e; font-size:22px; }
+.auth-card .sub { color:#888; font-size:13px; margin-bottom:20px; }
+.auth-field { width:100%; padding:11px 14px; margin:7px 0; border-radius:8px; border:1px solid #ddd; font-size:14px; outline:none; transition:border 0.2s; }
+.auth-field:focus { border-color:#667eea; }
+.auth-btn { width:100%; padding:12px; background:#667eea; color:white; border:none; border-radius:8px; font-size:15px; font-weight:600; margin-top:12px; cursor:pointer; transition:background 0.2s; }
+.auth-btn:hover { background:#5a6fd6; }
+.auth-btn:disabled { opacity:0.6; cursor:not-allowed; }
+.auth-link { color:#667eea; cursor:pointer; text-decoration:none; font-weight:500; }
+.auth-link:hover { text-decoration:underline; }
+.auth-footer { margin-top:16px; font-size:13px; color:#666; }
+.err-msg { color:#e74c3c; font-size:13px; margin-top:8px; min-height:18px; }
+.ok-msg  { color:#27ae60; font-size:13px; margin-top:8px; min-height:18px; }
+.role-tabs { display:flex; gap:6px; margin-bottom:16px; background:#f0f2f5; border-radius:8px; padding:4px; }
+.role-tab { flex:1; padding:7px; border-radius:6px; border:none; background:transparent; cursor:pointer; font-size:12px; font-weight:600; color:#888; transition:all 0.2s; width:auto; margin:0; }
+.role-tab.active { background:white; color:#667eea; box-shadow:0 1px 4px rgba(0,0,0,0.1); }
+#mainSystem { display:flex; min-height:100vh; }
+.sidebar { width:220px; min-height:100vh; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; overflow-y:auto; }
+.sidebar-admin { background:#1a1a2e; }
+.sidebar-coord { background:#0f3460; }
+.sidebar-logo { padding:20px 16px 12px; border-bottom:1px solid rgba(255,255,255,0.08); margin-bottom:8px; }
+.sidebar-logo .sys-name { font-size:13px; font-weight:700; color:white; letter-spacing:0.5px; }
+.role-badge { font-size:11px; padding:2px 8px; border-radius:20px; margin-top:6px; display:inline-block; font-weight:600; }
+.rb-admin { background:#e74c3c; color:white; }
+.rb-coord { background:#2980b9; color:white; }
+.sb-section { padding:6px 10px 2px; font-size:10px; color:rgba(255,255,255,0.35); letter-spacing:1px; font-weight:600; text-transform:uppercase; margin-top:8px; }
+.sb-btn { display:flex; align-items:center; gap:10px; width:calc(100% - 12px); margin:1px 6px; padding:10px 16px; background:transparent; border:none; text-align:left; color:rgba(255,255,255,0.7); font-size:13px; cursor:pointer; border-radius:8px; transition:all 0.15s; }
+.sb-btn:hover { background:rgba(255,255,255,0.08); color:white; }
+.sb-btn.active { background:rgba(102,126,234,0.3); color:white; }
+.sb-btn .icon { font-size:15px; width:20px; text-align:center; }
+.sidebar-logout { margin-top:auto; padding:12px 16px; border-top:1px solid rgba(255,255,255,0.08); }
+.sidebar-logout button { width:100%; padding:9px; background:rgba(231,76,60,0.15); color:#e74c3c; border:1px solid rgba(231,76,60,0.3); border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; transition:all 0.2s; margin:0; }
+.sidebar-logout button:hover { background:#e74c3c; color:white; }
+.main-content { flex:1; padding:28px 32px; background:#f5f7fa; min-height:100vh; }
+.page-title { font-size:22px; font-weight:700; color:#1a1a2e; margin:0 0 4px; }
+.page-sub { color:#888; font-size:13px; margin:0 0 22px; }
+.card { background:white; border-radius:12px; padding:22px 24px; box-shadow:0 2px 12px rgba(0,0,0,0.06); margin-bottom:20px; }
+.card h4 { margin:0 0 16px; color:#1a1a2e; font-size:15px; }
+.stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:14px; margin-bottom:22px; }
+.stat-card { background:white; border-radius:12px; padding:18px; box-shadow:0 2px 12px rgba(0,0,0,0.06); text-align:center; }
+.stat-num { font-size:32px; font-weight:700; color:#667eea; }
+.stat-label { font-size:12px; color:#888; margin-top:3px; }
+.form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:14px; }
+.form-field { display:flex; flex-direction:column; gap:4px; }
+.form-field label { font-size:12px; color:#666; font-weight:600; }
+.form-field input, .form-field select { padding:10px 12px; border:1px solid #ddd; border-radius:8px; font-size:13px; outline:none; transition:border 0.2s; width:100%; }
+.form-field input:focus, .form-field select:focus { border-color:#667eea; }
+.btn { padding:10px 20px; border-radius:8px; border:none; font-size:13px; font-weight:600; cursor:pointer; transition:all 0.2s; width:auto; margin:0; }
+.btn:disabled { opacity:0.6; cursor:not-allowed; }
+.btn-primary { background:#667eea; color:white; }
+.btn-primary:hover { background:#5a6fd6; }
+.btn-danger { background:#e74c3c; color:white; }
+.btn-danger:hover { background:#c0392b; }
+.btn-success { background:#27ae60; color:white; }
+.btn-success:hover { background:#1e8449; }
+.data-table { width:100%; border-collapse:collapse; font-size:13px; }
+.data-table th { background:#f8f9ff; color:#555; font-weight:600; padding:10px 12px; text-align:left; border-bottom:2px solid #eef; font-size:11px; text-transform:uppercase; letter-spacing:0.5px; }
+.data-table td { padding:10px 12px; border-bottom:1px solid #f0f0f0; color:#333; vertical-align:middle; }
+.data-table tr:last-child td { border-bottom:none; }
+.data-table tr:hover td { background:#fafbff; }
+.badge { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:600; }
+.b-admin { background:#fadbd8; color:#922b21; }
+.b-coord { background:#d6eaf8; color:#1a5276; }
+.b-student { background:#d5f5e3; color:#1e8449; }
+.b-present { background:#d5f5e3; color:#1e8449; }
+.b-absent { background:#fadbd8; color:#922b21; }
+.b-late { background:#fdebd0; color:#784212; }
+.b-pending { background:#fdebd0; color:#784212; }
+.b-approved { background:#d5f5e3; color:#1e8449; }
+.b-rejected { background:#fadbd8; color:#922b21; }
+.g-A { background:#27ae60; color:white; border-radius:6px; padding:2px 10px; font-size:12px; font-weight:700; }
+.g-B { background:#2980b9; color:white; border-radius:6px; padding:2px 10px; font-size:12px; font-weight:700; }
+.g-C { background:#f39c12; color:white; border-radius:6px; padding:2px 10px; font-size:12px; font-weight:700; }
+.g-D { background:#e74c3c; color:white; border-radius:6px; padding:2px 10px; font-size:12px; font-weight:700; }
+.g-F { background:#7f8c8d; color:white; border-radius:6px; padding:2px 10px; font-size:12px; font-weight:700; }
+.att-sel { padding:5px 8px; border-radius:6px; border:1px solid #ddd; font-size:12px; outline:none; }
+.alert-banner { background:#fff3cd; border:1px solid #ffc107; border-radius:8px; padding:10px 16px; font-size:13px; color:#856404; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+.u-avatar { width:30px; height:30px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; color:white; }
+.ua-admin { background:#e74c3c; }
+.ua-coord { background:#2980b9; }
+.ua-student { background:#27ae60; }
+.spinner { display:inline-block; width:16px; height:16px; border:2px solid rgba(255,255,255,0.4); border-top-color:white; border-radius:50%; animation:spin 0.7s linear infinite; vertical-align:middle; margin-right:6px; }
+@keyframes spin { to { transform:rotate(360deg); } }
+#studentPortal { display:flex; flex-direction:column; min-height:100vh; background:linear-gradient(135deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%); }
+.sp-hdr { display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.07); backdrop-filter:blur(10px); border-bottom:1px solid rgba(255,255,255,0.1); padding:14px 28px; color:white; }
+.sp-hdr h2 { margin:0; font-size:17px; }
+.sp-logout { background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); color:white; padding:7px 16px; border-radius:20px; cursor:pointer; font-size:13px; width:auto; margin:0; transition:background 0.2s; }
+.sp-logout:hover { background:rgba(255,255,255,0.22); }
+.sp-body { flex:1; padding:28px 32px; color:white; }
+.sp-welcome { font-size:24px; font-weight:700; margin:0 0 4px; }
+.sp-sub { color:rgba(255,255,255,0.5); font-size:13px; margin:0 0 26px; }
+.sp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:28px; }
+.sp-card { background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); border-radius:14px; padding:20px; backdrop-filter:blur(8px); transition:transform 0.2s,background 0.2s; }
+.sp-card:hover { transform:translateY(-2px); background:rgba(255,255,255,0.1); }
+.sp-card .icon { font-size:26px; margin-bottom:8px; }
+.sp-card h3 { margin:0 0 5px; font-size:15px; }
+.sp-card p { color:rgba(255,255,255,0.55); font-size:12px; margin:0 0 12px; line-height:1.5; }
+.sp-card button { background:#667eea; border-radius:7px; padding:7px 14px; font-size:12px; width:auto; margin:0; color:white; border:none; cursor:pointer; font-weight:600; }
+.sp-item { background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); border-radius:10px; padding:14px 18px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; }
+.sp-item .spi-name { font-weight:600; font-size:14px; }
+.sp-item .spi-meta { color:rgba(255,255,255,0.5); font-size:12px; margin-top:3px; }
+.sp-enroll { border-radius:20px; padding:4px 12px; font-size:11px; font-weight:700; }
+.sp-e-yes { background:#27ae60; color:white; }
+.sp-e-no { background:rgba(255,255,255,0.12); color:white; cursor:pointer; border:1px solid rgba(255,255,255,0.2); }
+.sp-e-no:hover { background:#667eea; }
+.prog-bg { background:rgba(255,255,255,0.1); border-radius:10px; height:8px; margin:6px 0 3px; }
+.prog-fill { height:8px; border-radius:10px; background:linear-gradient(90deg,#667eea,#764ba2); transition:width 0.5s; }
+.sp-back-btn { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:white; padding:8px 18px; border-radius:20px; cursor:pointer; font-size:13px; font-weight:600; margin-bottom:20px; width:auto; transition:background 0.2s; }
+.sp-back-btn:hover { background:rgba(255,255,255,0.2); }
+.sp-page-title { font-size:20px; font-weight:700; margin:0 0 18px; color:white; }
+.sp-profile-form { background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.1); border-radius:14px; padding:24px; }
+.sp-profile-form label { display:block; font-size:12px; color:rgba(255,255,255,0.5); font-weight:600; margin-bottom:4px; margin-top:14px; }
+.sp-profile-form label:first-of-type { margin-top:0; }
+.sp-profile-form input { width:100%; padding:10px 14px; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); border-radius:8px; color:white; font-size:14px; outline:none; transition:border 0.2s; }
+.sp-profile-form input:focus { border-color:#667eea; }
+.sp-profile-form input::placeholder { color:rgba(255,255,255,0.3); }
+.sp-profile-form input:disabled { opacity:0.5; cursor:not-allowed; }
+.sp-save-btn { margin-top:18px; background:#667eea; color:white; border:none; border-radius:8px; padding:10px 22px; font-size:13px; font-weight:600; cursor:pointer; transition:background 0.2s; width:auto; }
+.sp-save-btn:hover { background:#5a6fd6; }
+.sp-profile-msg { font-size:13px; margin-top:10px; min-height:18px; }
+.sp-profile-avatar { width:64px; height:64px; border-radius:50%; background:linear-gradient(135deg,#667eea,#764ba2); display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:700; color:white; margin-bottom:16px; }
+.db-banner { background:#e8f5e9; border:1px solid #4caf50; border-radius:8px; padding:8px 14px; font-size:12px; color:#2e7d32; position:fixed; bottom:16px; right:16px; z-index:9999; display:flex; align-items:center; gap:6px; }
+.db-banner.error { background:#ffebee; border-color:#f44336; color:#c62828; }
+.db-dot { width:8px; height:8px; border-radius:50%; background:#4caf50; }
+.db-dot.error { background:#f44336; }
+/* Email sent styles */
+.email-icon { font-size:52px; margin-bottom:14px; }
+.email-sent-title { font-size:19px; font-weight:700; color:#1a1a2e; margin:0 0 10px; }
+.email-sent-body { color:#666; font-size:13px; line-height:1.7; margin:0 0 20px; }
+</style>
+</head>
+<body>
+
+<div class="db-banner" id="dbBanner">
+  <div class="db-dot" id="dbDot"></div>
+  <span id="dbStatus">Connecting to Supabase…</span>
+</div>
+
+<!-- LOGIN -->
+<div id="loginPage" class="auth-page">
+  <div class="auth-card">
+    <h2>Winter Classes</h2>
+    <p class="sub">Sign in to continue</p>
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="setRole('student',this)">Student</button>
+      <button class="role-tab" onclick="setRole('coordinator',this)">Coordinator</button>
+      <button class="role-tab" onclick="setRole('admin',this)">Admin</button>
+    </div>
+    <input class="auth-field" id="lUser" placeholder="Username">
+    <input class="auth-field" id="lPass" type="password" placeholder="Password">
+    <button class="auth-btn" id="loginBtn" onclick="login()">Sign In</button>
+    <div class="err-msg" id="lErr"></div>
+    <div class="auth-footer">
+      New student? <a class="auth-link" onclick="goAuth('signupPage')">Register</a>
+      &nbsp;|&nbsp; <a class="auth-link" onclick="goAuth('forgotPage')">Forgot password?</a>
+    </div>
+  </div>
+</div>
+
+<!-- SIGNUP -->
+<div id="signupPage" class="auth-page hidden">
+  <div class="auth-card">
+    <h2>Student Registration</h2>
+    <p class="sub">Create your account</p>
+    <input class="auth-field" id="rEmail" placeholder="Email address">
+    <input class="auth-field" id="rUsername" placeholder="Choose a username">
+    <input class="auth-field" id="rFirst" placeholder="First name">
+    <input class="auth-field" id="rSurname" placeholder="Surname">
+    <input class="auth-field" id="rPhone" placeholder="Phone number">
+    <input class="auth-field" id="rPass" type="password" placeholder="Password">
+    <input class="auth-field" id="rConfirm" type="password" placeholder="Confirm password">
+    <button class="auth-btn" id="registerBtn" onclick="register()">Create Account</button>
+    <div class="err-msg" id="rErr"></div>
+    <div class="auth-footer">Have an account? <a class="auth-link" onclick="goAuth('loginPage')">Sign in</a></div>
+  </div>
+</div>
+
+<!-- FORGOT PASSWORD -->
+<div id="forgotPage" class="auth-page hidden">
+  <div class="auth-card">
+
+    <!-- Step 1: Enter email -->
+    <div id="fpStep1">
+      <h2>Forgot Password?</h2>
+      <p class="sub">Enter your email and we'll send you a reset link</p>
+      <input class="auth-field" id="fpEmail" type="email" placeholder="Your email address">
+      <button class="auth-btn" id="fpBtn" onclick="sendResetEmail()">Send Reset Link</button>
+      <div class="err-msg" id="fpErr"></div>
+      <div class="auth-footer"><a class="auth-link" onclick="goAuth('loginPage')">← Back to sign in</a></div>
+    </div>
+
+    <!-- Step 2: Confirmation -->
+    <div id="fpStep2" class="hidden">
+      <div class="email-icon">📧</div>
+      <p class="email-sent-title">Check your inbox!</p>
+      <p class="email-sent-body">
+        A password reset link has been sent to:<br>
+        <strong id="fpEmailSent" style="color:#667eea;"></strong><br><br>
+        Click the link in the email to set a new password. It may take a minute to arrive.
+      </p>
+      <button class="auth-btn" onclick="goAuth('loginPage')">Back to Sign In</button>
+      <div class="auth-footer" style="margin-top:14px;">
+        Didn't receive it? <a class="auth-link" onclick="showFpStep1()">Try again</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- SET NEW PASSWORD (opened after clicking email link) -->
+<div id="resetPage" class="auth-page hidden">
+  <div class="auth-card">
+    <h2>Set New Password</h2>
+    <p class="sub">Choose a strong new password</p>
+    <input class="auth-field" id="rpPass" type="password" placeholder="New password">
+    <input class="auth-field" id="rpConfirm" type="password" placeholder="Confirm new password">
+    <button class="auth-btn" id="rpBtn" onclick="confirmPasswordReset()">Update Password</button>
+    <div class="err-msg" id="rpErr"></div>
+  </div>
+</div>
+
+<!-- ADMIN / COORDINATOR SYSTEM -->
+<div id="mainSystem" class="hidden" style="display:none;">
+  <div class="sidebar" id="mainSidebar">
+    <div class="sidebar-logo">
+      <div class="sys-name">❄ WINTER CLASSES</div>
+      <span class="role-badge" id="sidebarBadge">—</span>
+      <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:4px;" id="sidebarUser"></div>
+    </div>
+    <div class="sb-section">Main</div>
+    <button class="sb-btn" onclick="showPage('dashboard')"><span class="icon">📊</span>Dashboard</button>
+    <div id="adminNav">
+      <div class="sb-section">Admin Only</div>
+      <button class="sb-btn" onclick="showPage('userMgmt')"><span class="icon">👥</span>User Management</button>
+      <button class="sb-btn" onclick="showPage('studentForm')"><span class="icon">🎓</span>Students</button>
+      <button class="sb-btn" onclick="showPage('tutorForm')"><span class="icon">👨‍🏫</span>Tutors</button>
+    </div>
+    <div class="sb-section">Academic</div>
+    <button class="sb-btn" onclick="showPage('classForm')"><span class="icon">📚</span>Classes</button>
+    <button class="sb-btn" onclick="showPage('enrollmentAdmin')"><span class="icon">📝</span>Enrollment</button>
+    <button class="sb-btn" onclick="showPage('attendanceAdmin')"><span class="icon">✅</span>Attendance</button>
+    <button class="sb-btn" onclick="showPage('assessmentsAdmin')"><span class="icon">🏆</span>Assessments</button>
+    <button class="sb-btn" onclick="showPage('reports')"><span class="icon">📋</span>Reports</button>
+    <div class="sidebar-logout"><button onclick="logout()">Sign Out</button></div>
+  </div>
+  <div class="main-content">
+    <div id="dashboard">
+      <p class="page-title" id="dashTitle">Dashboard</p>
+      <p class="page-sub" id="dashSub">System overview</p>
+      <div id="pendingBanner" class="alert-banner hidden">⚠️ <span id="pendingCount">0</span> coordinator account(s) pending approval. <a class="auth-link" onclick="showPage('userMgmt')" style="margin-left:6px;">Review →</a></div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-num" id="dStudents">—</div><div class="stat-label">Students</div></div>
+        <div class="stat-card"><div class="stat-num" id="dClasses">—</div><div class="stat-label">Classes</div></div>
+        <div class="stat-card"><div class="stat-num" id="dTutors">—</div><div class="stat-label">Tutors</div></div>
+        <div class="stat-card"><div class="stat-num" id="dEnrollments">—</div><div class="stat-label">Enrollments</div></div>
+        <div class="stat-card"><div class="stat-num" id="dAttendance">—</div><div class="stat-label">Attendance Records</div></div>
+        <div class="stat-card"><div class="stat-num" id="dUsers">—</div><div class="stat-label">Registered Users</div></div>
+      </div>
+      <div class="card" style="font-size:13px;color:#666;">Logged in as <strong id="dashUser">—</strong></div>
+    </div>
+    <div id="userMgmt" class="hidden">
+      <p class="page-title">User Management</p><p class="page-sub">Create coordinators and manage all accounts</p>
+      <div class="card"><h4>Create Coordinator Account</h4>
+        <div class="form-grid">
+          <div class="form-field"><label>Username</label><input id="cUser" placeholder="e.g. coord01"></div>
+          <div class="form-field"><label>Email</label><input id="cEmail" placeholder="email@example.com"></div>
+          <div class="form-field"><label>Password</label><input id="cPass" type="password" placeholder="Password"></div>
+        </div>
+        <button class="btn btn-primary" onclick="createCoord()">Create Coordinator</button>
+        <div class="ok-msg" id="cMsg"></div>
+      </div>
+      <div class="card"><h4>All Users</h4><div id="userList"></div></div>
+    </div>
+    <div id="studentForm" class="hidden">
+      <p class="page-title">Students</p><p class="page-sub">Add and manage student records</p>
+      <div class="card"><h4>Add Student</h4>
+        <div class="form-grid">
+          <div class="form-field"><label>Student ID</label><input id="sID" placeholder="S004"></div>
+          <div class="form-field"><label>Name</label><input id="sName" placeholder="First name"></div>
+          <div class="form-field"><label>Surname</label><input id="sSurname" placeholder="Surname"></div>
+          <div class="form-field"><label>Phone</label><input id="sPhone" placeholder="Phone"></div>
+          <div class="form-field"><label>Email</label><input id="sEmail" placeholder="Email"></div>
+          <div class="form-field"><label>Login Username</label><input id="sUsername" placeholder="e.g. john2024"></div>
+          <div class="form-field"><label>Login Password</label><input id="sPassword" type="password" placeholder="Assign password"></div>
+        </div>
+        <button class="btn btn-primary" onclick="addStudent()">Save Student</button>
+        <div class="ok-msg" id="sMsg"></div>
+      </div>
+      <div class="card"><h4>Student Records</h4><div id="studentList"></div></div>
+    </div>
+    <div id="tutorForm" class="hidden">
+      <p class="page-title">Tutors</p><p class="page-sub">Add and manage tutors</p>
+      <div class="card"><h4>Add Tutor</h4>
+        <div class="form-grid">
+          <div class="form-field"><label>Tutor ID</label><input id="tID" placeholder="T004"></div>
+          <div class="form-field"><label>Name</label><input id="tName" placeholder="Full name"></div>
+          <div class="form-field"><label>Subject</label><input id="tSubject" placeholder="Subject"></div>
+          <div class="form-field"><label>Phone</label><input id="tPhone" placeholder="Phone"></div>
+          <div class="form-field"><label>Email</label><input id="tEmail" placeholder="Email"></div>
+        </div>
+        <button class="btn btn-primary" onclick="addTutor()">Add Tutor</button>
+        <div class="ok-msg" id="tMsg"></div>
+      </div>
+      <div class="card"><h4>Tutor Records</h4><div id="tutorList"></div></div>
+    </div>
+    <div id="classForm" class="hidden">
+      <p class="page-title">Classes</p><p class="page-sub">Create and manage class sessions</p>
+      <div class="card"><h4>Create Class</h4>
+        <div class="form-grid">
+          <div class="form-field"><label>Class ID</label><input id="clID" placeholder="C004"></div>
+          <div class="form-field"><label>Subject</label><input id="clSubject" placeholder="Subject name"></div>
+          <div class="form-field"><label>Tutor</label><select id="tutorSel"><option value="">Select Tutor</option></select></div>
+          <div class="form-field"><label>Venue</label><input id="clVenue" placeholder="Room / location"></div>
+          <div class="form-field"><label>Date &amp; Time</label><input id="clTime" type="datetime-local"></div>
+        </div>
+        <button class="btn btn-primary" onclick="addClass()">Create Class</button>
+        <div class="ok-msg" id="clMsg"></div>
+      </div>
+      <div class="card"><h4>All Classes</h4><div id="classList"></div></div>
+    </div>
+    <div id="enrollmentAdmin" class="hidden">
+      <p class="page-title">Enrollment</p><p class="page-sub">Enroll students into classes</p>
+      <div class="card"><h4>Enroll a Student</h4>
+        <div class="form-grid">
+          <div class="form-field"><label>Student</label><select id="enrStudSel"><option value="">-- Select Student --</option></select></div>
+          <div class="form-field"><label>Class</label><select id="enrClsSel"><option value="">-- Select Class --</option></select></div>
+        </div>
+        <button class="btn btn-primary" onclick="enrollStudent()">Enroll</button>
+        <div class="ok-msg" id="enrMsg"></div>
+      </div>
+      <div class="card"><h4>Current Enrollments</h4><div id="enrollmentList"></div></div>
+    </div>
+    <div id="attendanceAdmin" class="hidden">
+      <p class="page-title">Attendance</p><p class="page-sub">Record and track student attendance per session</p>
+      <div class="card">
+        <div class="form-grid">
+          <div class="form-field"><label>Class</label><select id="attClsSel" onchange="loadAttSheet()"><option value="">-- Select Class --</option></select></div>
+          <div class="form-field"><label>Date</label><input type="date" id="attDate" onchange="loadAttSheet()"></div>
+        </div>
+        <div id="attendanceSheet" style="margin-top:12px;"></div>
+        <div style="margin-top:14px;">
+          <button class="btn btn-success" onclick="saveAtt()">Save Attendance</button>
+          <span class="ok-msg" id="attMsg" style="margin-left:10px;display:inline;"></span>
+        </div>
+      </div>
+      <div class="card"><h4>Attendance History</h4><div id="attendanceHistory"></div></div>
+    </div>
+    <div id="assessmentsAdmin" class="hidden">
+      <p class="page-title">Assessments &amp; Results</p><p class="page-sub">Record marks and calculate grades</p>
+      <div class="card"><h4>Record a Result</h4>
+        <div class="form-grid">
+          <div class="form-field"><label>Student</label><select id="asStud"><option value="">-- Select Student --</option></select></div>
+          <div class="form-field"><label>Class</label><select id="asCls"><option value="">-- Select Class --</option></select></div>
+          <div class="form-field"><label>Assessment Name</label><input id="asName" placeholder="e.g. Test 1"></div>
+          <div class="form-field"><label>Mark (%)</label><input id="asMark" type="number" min="0" max="100" placeholder="0–100"></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveAssessment()">Save Result</button>
+        <span class="ok-msg" id="asMsg" style="margin-left:10px;display:inline;"></span>
+      </div>
+      <div class="card"><h4>Results Record</h4><div id="assessmentList"></div></div>
+    </div>
+    <div id="reports" class="hidden">
+      <p class="page-title">Reports</p><p class="page-sub">Generate and export system reports</p>
+      <div class="card">
+        <div style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;">
+          <div class="form-field" style="flex:1;min-width:200px;"><label>Report Type</label>
+            <select id="reportType">
+              <option value="students">Student List</option>
+              <option value="tutors">Tutor List</option>
+              <option value="classes">Class / Timetable</option>
+              <option value="users">Registered Users</option>
+              <option value="enrollments">Enrollment Report</option>
+              <option value="attendance">Attendance Report</option>
+              <option value="assessments">Assessment Results</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" style="margin-bottom:1px;" onclick="genReport()">Generate</button>
+        </div>
+        <div id="reportOutput" style="margin-top:20px;overflow-x:auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STUDENT PORTAL -->
+<div id="studentPortal" class="hidden" style="display:none;">
+  <div class="sp-hdr">
+    <h2>❄️ Winter Classes Portal</h2>
+    <div style="display:flex;align-items:center;gap:14px;">
+      <span style="color:rgba(255,255,255,0.65);font-size:13px;" id="spHdrName"></span>
+      <button class="sp-logout" onclick="logout()">Sign Out</button>
+    </div>
+  </div>
+  <div class="sp-body">
+    <div id="spHome">
+      <p class="sp-welcome" id="spWelcome">Welcome!</p>
+      <p class="sp-sub">Here's your Winter Classes overview</p>
+      <div class="sp-grid">
+        <div class="sp-card"><div class="icon">📚</div><h3>My Classes</h3><p>View enrolled classes, schedules and venues.</p><button onclick="showSp('spClasses')">View Classes</button></div>
+        <div class="sp-card"><div class="icon">👨‍🏫</div><h3>My Tutors</h3><p>See tutors assigned to your classes.</p><button onclick="showSp('spTutors')">View Tutors</button></div>
+        <div class="sp-card"><div class="icon">📊</div><h3>My Progress</h3><p>Track attendance and assessment results.</p><button onclick="showSp('spProgress')">View Progress</button></div>
+        <div class="sp-card"><div class="icon">👤</div><h3>My Profile</h3><p>Update your personal information and password.</p><button onclick="showSp('spProfile')">Edit Profile</button></div>
+      </div>
+    </div>
+    <div id="spClasses" class="hidden"><button class="sp-back-btn" onclick="showSpHome()">← Back to Home</button><h3 class="sp-page-title">📚 Available Classes</h3><div id="spClassList"></div></div>
+    <div id="spTutors" class="hidden"><button class="sp-back-btn" onclick="showSpHome()">← Back to Home</button><h3 class="sp-page-title">👨‍🏫 Tutors</h3><div id="spTutorList"></div></div>
+    <div id="spProgress" class="hidden">
+      <button class="sp-back-btn" onclick="showSpHome()">← Back to Home</button>
+      <h3 class="sp-page-title">📊 My Progress</h3>
+      <h4 style="color:rgba(255,255,255,0.7);font-size:13px;margin:0 0 10px;">Attendance</h4>
+      <div id="spAttSummary"></div>
+      <h4 style="color:rgba(255,255,255,0.7);font-size:13px;margin:18px 0 10px;">Assessment Results</h4>
+      <div id="spResultsList"></div>
+    </div>
+    <div id="spProfile" class="hidden">
+      <button class="sp-back-btn" onclick="showSpHome()">← Back to Home</button>
+      <h3 class="sp-page-title">👤 My Profile</h3>
+      <div class="sp-profile-form">
+        <div id="spProfileAvatar" class="sp-profile-avatar"></div>
+        <label>First Name</label><input id="pfName" placeholder="First name">
+        <label>Surname</label><input id="pfSurname" placeholder="Surname">
+        <label>Phone</label><input id="pfPhone" placeholder="Phone number">
+        <label>Email</label><input id="pfEmail" placeholder="Email address">
+        <label>Username (cannot change)</label><input id="pfUsername" disabled>
+        <label>New Password <span style="color:rgba(255,255,255,0.35);font-weight:400;">(leave blank to keep current)</span></label>
+        <input id="pfPass" type="password" placeholder="New password">
+        <label>Confirm New Password</label><input id="pfConfirm" type="password" placeholder="Confirm new password">
+        <button class="sp-save-btn" onclick="saveProfile()">Save Changes</button>
+        <div class="sp-profile-msg" id="pfMsg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL  = 'https://qqenrhvaxxwdghsyjran.supabase.co';
+const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxZW5yaHZheHh3ZGdoc3lqcmFuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MTI1MjQsImV4cCI6MjA5MDM4ODUyNH0.9op1PJdtYozRnmcIpRyFjg_Mdz9OZmv4ji5_TINsOW8';
+
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_ANON);
+
+let users={}, students=[], tutors=[], classes=[], enrollments=[], attendance=[], assessments=[];
+let currentUser = null;
+let loginRole   = 'student';
+
+async function checkDbConnection(){
+  try {
+    const { error } = await db.from('users').select('count', { count: 'exact', head: true });
+    if(error) throw error;
+    document.getElementById('dbStatus').innerText = 'Supabase connected';
+    document.getElementById('dbDot').classList.remove('error');
+    document.getElementById('dbBanner').classList.remove('error');
+  } catch(e){
+    document.getElementById('dbStatus').innerText = 'Supabase not connected';
+    document.getElementById('dbDot').classList.add('error');
+    document.getElementById('dbBanner').classList.add('error');
+  }
+}
+
+async function rl(){
+  const [u,s,t,c,e,a,as] = await Promise.all([
+    db.from('users').select('*'), db.from('students').select('*'),
+    db.from('tutors').select('*'), db.from('classes').select('*'),
+    db.from('enrollments').select('*'), db.from('attendance').select('*'),
+    db.from('assessments').select('*'),
+  ]);
+  users={};
+  (u.data||[]).forEach(r=>{ users[r.username]=r; });
+  students=s.data||[]; tutors=t.data||[]; classes=c.data||[];
+  enrollments=e.data||[]; attendance=a.data||[]; assessments=as.data||[];
+}
+
+function getStudentByUsername(u){ return students.find(s=>s.username===u); }
+
+function setLoading(id,loading,text){
+  const b=document.getElementById(id); if(!b) return;
+  b.disabled=loading;
+  b.innerHTML=loading?`<span class="spinner"></span>${text}`:text;
+}
+
+function goAuth(id){
+  ['loginPage','signupPage','forgotPage','resetPage'].forEach(p=>{
+    let el=document.getElementById(p);
+    el.classList.add('hidden'); el.style.display='none';
+  });
+  let el=document.getElementById(id);
+  el.classList.remove('hidden'); el.style.display='flex';
+}
+
+function setRole(r,btn){
+  loginRole=r;
+  document.querySelectorAll('.role-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function showFpStep1(){
+  document.getElementById('fpStep1').classList.remove('hidden');
+  document.getElementById('fpStep2').classList.add('hidden');
+  document.getElementById('fpEmail').value='';
+  document.getElementById('fpErr').innerText='';
+}
+
+// ── FORGOT PASSWORD ───────────────────────────────────────────────────────
+async function sendResetEmail(){
+  const email = document.getElementById('fpEmail').value.trim();
+  const err   = document.getElementById('fpErr');
+  err.innerText='';
+  if(!email){ err.innerText='Please enter your email address.'; return; }
+  if(!/\S+@\S+\.\S+/.test(email)){ err.innerText='Please enter a valid email address.'; return; }
+
+  setLoading('fpBtn', true, 'Sending…');
+
+  // Verify email exists in our users table
+  const { data: found } = await db.from('users').select('email').eq('email', email).single();
+  if(!found){
+    setLoading('fpBtn', false, 'Send Reset Link');
+    err.innerText='No account found with that email address.';
+    return;
+  }
+
+  // Send reset email via Supabase Auth
+  const { error } = await db.auth.resetPasswordForEmail(email, {
+    redirectTo: window.location.href
+  });
+
+  setLoading('fpBtn', false, 'Send Reset Link');
+
+  if(error){ err.innerText='Error: '+error.message; return; }
+
+  document.getElementById('fpEmailSent').innerText = email;
+  document.getElementById('fpStep1').classList.add('hidden');
+  document.getElementById('fpStep2').classList.remove('hidden');
+}
+
+// ── CONFIRM NEW PASSWORD (after clicking email link) ──────────────────────
+async function confirmPasswordReset(){
+  const pass    = document.getElementById('rpPass').value.trim();
+  const confirm = document.getElementById('rpConfirm').value.trim();
+  const err     = document.getElementById('rpErr');
+  err.innerText='';
+  if(!pass||!confirm){ err.innerText='Please fill both fields.'; return; }
+  if(pass.length<6)  { err.innerText='Password must be at least 6 characters.'; return; }
+  if(pass!==confirm) { err.innerText='Passwords do not match.'; return; }
+
+  setLoading('rpBtn', true, 'Updating…');
+
+  const { data: authData, error: authErr } = await db.auth.updateUser({ password: pass });
+  if(authErr){ err.innerText='Error: '+authErr.message; setLoading('rpBtn',false,'Update Password'); return; }
+
+  // Keep our custom users table in sync
+  if(authData?.user?.email){
+    await db.from('users').update({ password: pass }).eq('email', authData.user.email);
+  }
+
+  setLoading('rpBtn', false, 'Update Password');
+  alert('Password updated! You can now sign in.');
+  goAuth('loginPage');
+}
+
+// ── REGISTER ──────────────────────────────────────────────────────────────
+async function register(){
+  const email=document.getElementById('rEmail').value.trim();
+  const username=document.getElementById('rUsername').value.trim();
+  const firstName=document.getElementById('rFirst').value.trim();
+  const surname=document.getElementById('rSurname').value.trim();
+  const phone=document.getElementById('rPhone').value.trim();
+  const pass=document.getElementById('rPass').value.trim();
+  const conf=document.getElementById('rConfirm').value.trim();
+  const err=document.getElementById('rErr'); err.innerText='';
+  if(!email||!username||!firstName||!pass||!conf){err.innerText='Please fill all required fields.';return;}
+  if(pass!==conf){err.innerText='Passwords do not match.';return;}
+  setLoading('registerBtn',true,'Creating account…');
+  const { data: existing } = await db.from('users').select('username').eq('username',username).single();
+  if(existing){ err.innerText='Username already taken.'; setLoading('registerBtn',false,'Create Account'); return; }
+  const { error: uErr } = await db.from('users').insert({ username, password:pass, email, role:'student', status:'approved' });
+  if(uErr){ err.innerText='Error: '+uErr.message; setLoading('registerBtn',false,'Create Account'); return; }
+  const { data: allStudents } = await db.from('students').select('id');
+  let autoID='S'+((allStudents||[]).length+1).toString().padStart(3,'0');
+  await db.from('students').insert({ id:autoID, name:firstName, surname, phone, email, username });
+  setLoading('registerBtn',false,'Create Account');
+  alert('Account created! You can now sign in.');
+  goAuth('loginPage');
+}
+
+// ── LOGIN ─────────────────────────────────────────────────────────────────
+async function login(){
+  const u=document.getElementById('lUser').value.trim();
+  const p=document.getElementById('lPass').value.trim();
+  const err=document.getElementById('lErr'); err.innerText='';
+  setLoading('loginBtn',true,'Signing in…');
+  if(loginRole==='admin'&&u==='admin'&&p==='1234'){
+    currentUser={username:'admin',role:'admin'};
+    await rl(); launchPanel(); setLoading('loginBtn',false,'Sign In'); return;
+  }
+  const { data: userRow, error } = await db.from('users').select('*').eq('username',u).single();
+  if(error||!userRow){err.innerText='Invalid username or password.'; setLoading('loginBtn',false,'Sign In'); return;}
+  if(userRow.password!==p){err.innerText='Invalid username or password.'; setLoading('loginBtn',false,'Sign In'); return;}
+  if(userRow.role!==loginRole){err.innerText=`This is not a ${loginRole} account.`; setLoading('loginBtn',false,'Sign In'); return;}
+  if(userRow.status==='pending'){err.innerText='Your account is pending approval.'; setLoading('loginBtn',false,'Sign In'); return;}
+  if(userRow.status==='rejected'){err.innerText='This account has been rejected.'; setLoading('loginBtn',false,'Sign In'); return;}
+  currentUser={username:u, role:userRow.role};
+  await rl(); setLoading('loginBtn',false,'Sign In');
+  if(userRow.role==='student') launchPortal(); else launchPanel();
+}
+
+function launchPanel(){
+  ['loginPage','signupPage','forgotPage','resetPage'].forEach(p=>{ document.getElementById(p).classList.add('hidden'); document.getElementById(p).style.display='none'; });
+  let ms=document.getElementById('mainSystem'); ms.classList.remove('hidden'); ms.style.display='flex';
+  let sb=document.getElementById('mainSidebar'); sb.className='sidebar '+(currentUser.role==='admin'?'sidebar-admin':'sidebar-coord');
+  let badge=document.getElementById('sidebarBadge'); badge.className='role-badge '+(currentUser.role==='admin'?'rb-admin':'rb-coord');
+  badge.innerText=currentUser.role==='admin'?'Admin':'Coordinator';
+  document.getElementById('sidebarUser').innerText=currentUser.username;
+  document.getElementById('dashUser').innerText=currentUser.username;
+  document.getElementById('adminNav').style.display=currentUser.role==='admin'?'':'none';
+  showPage('dashboard');
+}
+
+function launchPortal(){
+  ['loginPage','signupPage','forgotPage','resetPage'].forEach(p=>{ document.getElementById(p).classList.add('hidden'); document.getElementById(p).style.display='none'; });
+  let sp=document.getElementById('studentPortal'); sp.classList.remove('hidden'); sp.style.display='flex';
+  document.getElementById('spHdrName').innerText=currentUser.username;
+  let rec=getStudentByUsername(currentUser.username);
+  document.getElementById('spWelcome').innerText='Welcome back, '+(rec?rec.name:currentUser.username)+'! 👋';
+  SP_PAGES.forEach(p=>document.getElementById(p).classList.add('hidden'));
+  document.getElementById('spHome').classList.remove('hidden');
+  loadStudentPortal();
+}
+
+function logout(){
+  currentUser=null;
+  ['mainSystem','studentPortal'].forEach(id=>{ document.getElementById(id).style.display='none'; document.getElementById(id).classList.add('hidden'); });
+  document.getElementById('lUser').value=''; document.getElementById('lPass').value='';
+  goAuth('loginPage');
+}
+
+async function updateDash(){
+  await rl();
+  document.getElementById('dStudents').innerText=students.length;
+  document.getElementById('dClasses').innerText=classes.length;
+  document.getElementById('dTutors').innerText=tutors.length;
+  document.getElementById('dEnrollments').innerText=enrollments.length;
+  document.getElementById('dAttendance').innerText=attendance.length;
+  document.getElementById('dUsers').innerText=Object.keys(users).length;
+  let pending=Object.values(users).filter(u=>u.role==='coordinator'&&u.status==='pending');
+  let banner=document.getElementById('pendingBanner');
+  if(currentUser&&currentUser.role==='admin'&&pending.length>0){ banner.classList.remove('hidden'); document.getElementById('pendingCount').innerText=pending.length; }
+  else banner.classList.add('hidden');
+}
+
+async function createCoord(){
+  const u=document.getElementById('cUser').value.trim(), e=document.getElementById('cEmail').value.trim(), p=document.getElementById('cPass').value.trim();
+  const msg=document.getElementById('cMsg');
+  if(!u||!e||!p){msg.innerText='Fill all fields.';msg.className='err-msg';return;}
+  if(users[u]){msg.innerText='Username taken.';msg.className='err-msg';return;}
+  const { error }=await db.from('users').insert({username:u,password:p,email:e,role:'coordinator',status:'approved'});
+  if(error){msg.innerText='Error: '+error.message;msg.className='err-msg';return;}
+  msg.innerText='Coordinator created!';msg.className='ok-msg';
+  ['cUser','cEmail','cPass'].forEach(f=>document.getElementById(f).value='');
+  await rl(); renderUsers(); updateDash();
+}
+
+function renderUsers(){
+  let el=document.getElementById('userList'), uKeys=Object.keys(users);
+  if(!uKeys.length){el.innerHTML="<p style='color:#999;font-size:13px;'>No users yet.</p>";return;}
+  let html=`<table class='data-table'><thead><tr><th></th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>`;
+  uKeys.forEach(k=>{
+    let u=users[k];
+    let ac=u.role==='admin'?'ua-admin':u.role==='coordinator'?'ua-coord':'ua-student';
+    let rb=u.role==='admin'?'b-admin':u.role==='coordinator'?'b-coord':'b-student';
+    let sb=u.status==='pending'?'b-pending':u.status==='rejected'?'b-rejected':'b-approved';
+    let acts=u.role==='coordinator'&&u.status==='pending'
+      ?`<button class='btn btn-success' style='padding:3px 9px;font-size:11px;margin-right:4px;' onclick='approveU("${k}")'>Approve</button><button class='btn btn-danger' style='padding:3px 9px;font-size:11px;' onclick='rejectU("${k}")'>Reject</button>`
+      :k!=='admin'?`<button class='btn btn-danger' style='padding:3px 9px;font-size:11px;' onclick='deleteU("${k}")'>Remove</button>`:'';
+    html+=`<tr><td><div class='u-avatar ${ac}'>${k.charAt(0).toUpperCase()}</div></td><td><strong>${k}</strong></td><td>${u.email||'—'}</td><td><span class='badge ${rb}'>${u.role}</span></td><td><span class='badge ${sb}'>${u.status||'approved'}</span></td><td>${acts}</td></tr>`;
+  });
+  el.innerHTML=html+'</tbody></table>';
+}
+
+async function approveU(k){ await db.from('users').update({status:'approved'}).eq('username',k); await rl(); renderUsers(); updateDash(); }
+async function rejectU(k){ await db.from('users').update({status:'rejected'}).eq('username',k); await rl(); renderUsers(); updateDash(); }
+async function deleteU(k){ if(!confirm(`Remove "${k}"?`)) return; await db.from('users').delete().eq('username',k); await rl(); renderUsers(); updateDash(); }
+
+async function addStudent(){
+  const id=document.getElementById('sID').value.trim(), name=document.getElementById('sName').value.trim(),
+    surname=document.getElementById('sSurname').value.trim(), phone=document.getElementById('sPhone').value.trim(),
+    email=document.getElementById('sEmail').value.trim(), username=document.getElementById('sUsername').value.trim(),
+    password=document.getElementById('sPassword').value.trim(), msg=document.getElementById('sMsg');
+  if(!id||!name){alert('Student ID and Name are required.');return;}
+  if(username){
+    await rl();
+    if(users[username]){msg.innerText="Login username '"+username+"' is already taken.";msg.className='err-msg';return;}
+    if(!password){msg.innerText='Please assign a password.';msg.className='err-msg';return;}
+    const { error:uErr }=await db.from('users').insert({username,password,email,role:'student',status:'approved'});
+    if(uErr){msg.innerText='Error: '+uErr.message;msg.className='err-msg';return;}
+  }
+  const { error:sErr }=await db.from('students').insert({id,name,surname,phone,email,username:username||null});
+  if(sErr){msg.innerText='Error: '+sErr.message;msg.className='err-msg';return;}
+  msg.innerText=username?`Student saved! Login: "${username}"`:'Student saved!'; msg.className='ok-msg';
+  ['sID','sName','sSurname','sPhone','sEmail','sUsername','sPassword'].forEach(f=>document.getElementById(f).value='');
+  await rl(); renderStudents(); updateDash();
+}
+
+function renderStudents(){
+  let el=document.getElementById('studentList');
+  if(!students.length){el.innerHTML="<p style='color:#999;font-size:13px;'>No students yet.</p>";return;}
+  el.innerHTML=`<table class='data-table'><thead><tr><th>ID</th><th>Name</th><th>Surname</th><th>Phone</th><th>Email</th><th>Login Username</th></tr></thead><tbody>`
+    +students.map(s=>`<tr><td>${s.id}</td><td>${s.name}</td><td>${s.surname||''}</td><td>${s.phone||''}</td><td>${s.email||''}</td><td>${s.username?`<span class='badge b-approved'>${s.username}</span>`:"<span style='color:#ccc;font-size:11px;'>No login</span>"}</td></tr>`).join('')+'</tbody></table>';
+}
+
+async function addTutor(){
+  const t={id:document.getElementById('tID').value.trim(),name:document.getElementById('tName').value.trim(),subject:document.getElementById('tSubject').value.trim(),phone:document.getElementById('tPhone').value.trim(),email:document.getElementById('tEmail').value.trim()};
+  if(!t.id||!t.name){alert('ID and Name required.');return;}
+  const { error }=await db.from('tutors').insert(t);
+  if(error){document.getElementById('tMsg').innerText='Error: '+error.message;return;}
+  document.getElementById('tMsg').innerText='Tutor added!';
+  await rl(); renderTutors(); loadTutorSel(); updateDash();
+}
+
+function renderTutors(){
+  let el=document.getElementById('tutorList');
+  if(!tutors.length){el.innerHTML="<p style='color:#999;font-size:13px;'>No tutors yet.</p>";return;}
+  el.innerHTML=`<table class='data-table'><thead><tr><th>ID</th><th>Name</th><th>Subject</th><th>Email</th></tr></thead><tbody>`+tutors.map(t=>`<tr><td>${t.id}</td><td>${t.name}</td><td>${t.subject||''}</td><td>${t.email||''}</td></tr>`).join('')+'</tbody></table>';
+}
+
+function loadTutorSel(){
+  let sel=document.getElementById('tutorSel');if(!sel)return;
+  sel.innerHTML="<option value=''>Select Tutor</option>";
+  tutors.forEach(t=>sel.innerHTML+=`<option value="${t.name}">${t.name}${t.subject?' ('+t.subject+')':''}</option>`);
+}
+
+async function addClass(){
+  const c={id:document.getElementById('clID').value.trim(),subject:document.getElementById('clSubject').value.trim(),tutor:document.getElementById('tutorSel').value,venue:document.getElementById('clVenue').value.trim(),time:document.getElementById('clTime').value};
+  if(!c.id||!c.subject){alert('ID and Subject required.');return;}
+  const { error }=await db.from('classes').insert(c);
+  if(error){document.getElementById('clMsg').innerText='Error: '+error.message;return;}
+  document.getElementById('clMsg').innerText='Class created!';
+  await rl(); renderClasses(); updateDash();
+}
+
+function renderClasses(){
+  let el=document.getElementById('classList');
+  if(!classes.length){el.innerHTML="<p style='color:#999;font-size:13px;'>No classes yet.</p>";return;}
+  el.innerHTML=`<table class='data-table'><thead><tr><th>ID</th><th>Subject</th><th>Tutor</th><th>Venue</th><th>Time</th></tr></thead><tbody>`+classes.map(c=>`<tr><td>${c.id}</td><td>${c.subject}</td><td>${c.tutor||'—'}</td><td>${c.venue||'—'}</td><td>${c.time?new Date(c.time).toLocaleString():'—'}</td></tr>`).join('')+'</tbody></table>';
+}
+
+async function loadEnrAdmin(){
+  await rl();
+  let ss=document.getElementById('enrStudSel'); ss.innerHTML="<option value=''>-- Select Student --</option>";
+  let studentUsernames=new Set();
+  Object.keys(users).filter(k=>users[k].role==='student').forEach(k=>studentUsernames.add(k));
+  students.filter(s=>s.username).forEach(s=>studentUsernames.add(s.username));
+  studentUsernames.forEach(u=>{ let rec=students.find(s=>s.username===u); let label=rec?`${rec.name} ${rec.surname||''} (${u})`:u; ss.innerHTML+=`<option value="${u}">${label.trim()}</option>`; });
+  let cs=document.getElementById('enrClsSel'); cs.innerHTML="<option value=''>-- Select Class --</option>";
+  classes.forEach(c=>cs.innerHTML+=`<option value="${c.id}">${c.subject} (${c.id})</option>`);
+  renderEnrollments();
+}
+
+async function enrollStudent(){
+  const username=document.getElementById('enrStudSel').value, classID=document.getElementById('enrClsSel').value, msg=document.getElementById('enrMsg');
+  if(!username||!classID){msg.innerText='Select student and class.';msg.className='err-msg';return;}
+  if(enrollments.find(e=>e.username===username&&e.class_id===classID)){msg.innerText='Already enrolled.';msg.className='err-msg';return;}
+  const { error }=await db.from('enrollments').insert({username,class_id:classID});
+  if(error){msg.innerText='Error: '+error.message;msg.className='err-msg';return;}
+  msg.innerText='Enrolled!';msg.className='ok-msg';
+  await rl(); renderEnrollments(); updateDash();
+}
+
+async function removeEnr(id){ await db.from('enrollments').delete().eq('id',id); await rl(); renderEnrollments(); updateDash(); }
+
+function renderEnrollments(){
+  let el=document.getElementById('enrollmentList');
+  if(!enrollments.length){el.innerHTML="<p style='color:#999;font-size:13px;'>No enrollments yet.</p>";return;}
+  let html=`<table class='data-table'><thead><tr><th>Student</th><th>Subject</th><th>Class ID</th><th>Action</th></tr></thead><tbody>`;
+  enrollments.forEach(e=>{ let cls=classes.find(c=>c.id===(e.class_id||e.classID)); let rec=getStudentByUsername(e.username); let label=rec?`${rec.name} ${rec.surname||''} (${e.username})`:e.username; html+=`<tr><td>${label.trim()}</td><td>${cls?cls.subject:'—'}</td><td>${e.class_id||e.classID}</td><td><button class='btn btn-danger' style='padding:3px 9px;font-size:11px;' onclick='removeEnr(${e.id})'>Remove</button></td></tr>`; });
+  el.innerHTML=html+'</tbody></table>';
+}
+
+async function loadAttAdmin(){
+  await rl();
+  let sel=document.getElementById('attClsSel'); sel.innerHTML="<option value=''>-- Select Class --</option>";
+  classes.forEach(c=>sel.innerHTML+=`<option value="${c.id}">${c.subject} (${c.id})</option>`);
+  if(!document.getElementById('attDate').value) document.getElementById('attDate').value=new Date().toISOString().split('T')[0];
+  loadAttSheet(); renderAttHist();
+}
+
+async function loadAttSheet(){
+  await rl();
+  const classID=document.getElementById('attClsSel').value, date=document.getElementById('attDate').value, sheet=document.getElementById('attendanceSheet');
+  if(!classID||!date){sheet.innerHTML="<p style='color:#999;font-size:13px;'>Select class and date.</p>";return;}
+  const enrolled=enrollments.filter(e=>(e.class_id||e.classID)===classID).map(e=>e.username);
+  if(!enrolled.length){sheet.innerHTML="<p style='color:#999;font-size:13px;'>No students enrolled.</p>";return;}
+  let html=`<table class='data-table'><thead><tr><th>Student</th><th>Status</th></tr></thead><tbody>`;
+  enrolled.forEach(u=>{ let rec=getStudentByUsername(u); let label=rec?`${rec.name} ${rec.surname||''} (${u})`:u; let recAtt=attendance.find(a=>(a.class_id||a.classID)===classID&&a.date===date&&a.username===u); let st=recAtt?recAtt.status:'Present'; html+=`<tr><td>${label.trim()}</td><td><select class='att-sel' id='att_${u}'><option value='Present' ${st==='Present'?'selected':''}>Present</option><option value='Absent' ${st==='Absent'?'selected':''}>Absent</option><option value='Late' ${st==='Late'?'selected':''}>Late</option></select></td></tr>`; });
+  sheet.innerHTML=html+'</tbody></table>';
+}
+
+async function saveAtt(){
+  const classID=document.getElementById('attClsSel').value, date=document.getElementById('attDate').value, msg=document.getElementById('attMsg');
+  if(!classID||!date){msg.innerText='Select class and date.';return;}
+  await rl();
+  const enrolled=enrollments.filter(e=>(e.class_id||e.classID)===classID).map(e=>e.username);
+  for(const u of enrolled){
+    const sel=document.getElementById('att_'+u); if(!sel) continue;
+    const existing=attendance.find(a=>(a.class_id||a.classID)===classID&&a.date===date&&a.username===u);
+    if(existing) await db.from('attendance').update({status:sel.value}).eq('id',existing.id);
+    else await db.from('attendance').insert({class_id:classID,date,username:u,status:sel.value});
+  }
+  await rl(); msg.innerText='Saved!'; renderAttHist(); updateDash();
+}
+
+function renderAttHist(){
+  let el=document.getElementById('attendanceHistory');
+  if(!attendance.length){el.innerHTML="<p style='color:#999;font-size:13px;'>No records yet.</p>";return;}
+  let groups={};
+  attendance.forEach(a=>{ let k=(a.class_id||a.classID)+'|'+a.date; if(!groups[k])groups[k]=[]; groups[k].push(a); });
+  let html='';
+  Object.keys(groups).sort().reverse().forEach(key=>{
+    let [cid,date]=key.split('|'); let cls=classes.find(c=>c.id===cid);
+    html+=`<p style='font-size:13px;font-weight:600;color:#1a1a2e;margin:14px 0 6px;'>📚 ${cls?cls.subject:cid} — ${date}</p>`;
+    html+=`<table class='data-table'><thead><tr><th>Student</th><th>Status</th></tr></thead><tbody>`;
+    groups[key].forEach(a=>{ let rec=getStudentByUsername(a.username); let label=rec?`${rec.name} ${rec.surname||''} (${a.username})`:a.username; let b=a.status==='Present'?'b-present':a.status==='Absent'?'b-absent':'b-late'; html+=`<tr><td>${label.trim()}</td><td><span class='badge ${b}'>${a.status}</span></td></tr>`; });
+    html+='</tbody></table>';
+  });
+  el.innerHTML=html;
+}
+
+async function loadAssAdmin(){
+  await rl();
+  let ss=document.getElementById('asStud'); ss.innerHTML="<option value=''>-- Select Student --</option>";
+  let studentUsernames=new Set();
+  Object.keys(users).filter(k=>users[k].role==='student').forEach(k=>studentUsernames.add(k));
+  students.filter(s=>s.username).forEach(s=>studentUsernames.add(s.username));
+  studentUsernames.forEach(u=>{ let rec=students.find(s=>s.username===u); let label=rec?`${rec.name} ${rec.surname||''} (${u})`:u; ss.innerHTML+=`<option value="${u}">${label.trim()}</option>`; });
+  let cs=document.getElementById('asCls'); cs.innerHTML="<option value=''>-- Select Class --</option>";
+  classes.forEach(c=>cs.innerHTML+=`<option value="${c.id}">${c.subject} (${c.id})</option>`);
+  renderAssessments();
+}
+
+async function saveAssessment(){
+  const username=document.getElementById('asStud').value, classID=document.getElementById('asCls').value,
+    name=document.getElementById('asName').value.trim(), mark=parseFloat(document.getElementById('asMark').value), msg=document.getElementById('asMsg');
+  if(!username||!classID||!name){msg.innerText='Fill all fields.';msg.className='err-msg';return;}
+  if(isNaN(mark)||mark<0||mark>100){msg.innerText='Mark must be 0–100.';msg.className='err-msg';return;}
+  const { error }=await db.from('assessments').insert({username,class_id:classID,name,mark,date:new Date().toISOString().split('T')[0]});
+  if(error){msg.innerText='Error: '+error.message;msg.className='err-msg';return;}
+  msg.innerText='Saved!';msg.className='ok-msg';
+  document.getElementById('asName').value=''; document.getElementById('asMark').value='';
+  await rl(); renderAssessments();
+}
+
+function renderAssessments(){
+  let el=document.getElementById('assessmentList');
+  if(!assessments.length){el.innerHTML="<p style='color:#999;font-size:13px;'>No results yet.</p>";return;}
+  let html=`<table class='data-table'><thead><tr><th>Student</th><th>Subject</th><th>Assessment</th><th>Mark</th><th>Grade</th><th>Date</th></tr></thead><tbody>`;
+  assessments.forEach(a=>{ let cls=classes.find(c=>c.id===(a.class_id||a.classID)); let rec=getStudentByUsername(a.username); let label=rec?`${rec.name} ${rec.surname||''} (${a.username})`:a.username; let g=grade(a.mark); html+=`<tr><td>${label.trim()}</td><td>${cls?cls.subject:(a.class_id||a.classID)}</td><td>${a.name}</td><td>${a.mark}%</td><td><span class='g-${g}'>${g}</span></td><td>${a.date||''}</td></tr>`; });
+  el.innerHTML=html+'</tbody></table>';
+}
+
+function grade(m){ return m>=75?'A':m>=60?'B':m>=50?'C':m>=40?'D':'F'; }
+
+async function genReport(){
+  await rl();
+  let type=document.getElementById('reportType').value, out=document.getElementById('reportOutput');
+  let th=(cols)=>`<table class='data-table'><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`;
+  let html='';
+  if(type==='students') html=students.length?th(['ID','Name','Surname','Phone','Email','Login'])+students.map(s=>`<tr><td>${s.id}</td><td>${s.name}</td><td>${s.surname||''}</td><td>${s.phone||''}</td><td>${s.email||''}</td><td>${s.username||'—'}</td></tr>`).join('')+'</tbody></table>':'<p>No students.</p>';
+  else if(type==='tutors') html=tutors.length?th(['ID','Name','Subject','Email'])+tutors.map(t=>`<tr><td>${t.id}</td><td>${t.name}</td><td>${t.subject||''}</td><td>${t.email||''}</td></tr>`).join('')+'</tbody></table>':'<p>No tutors.</p>';
+  else if(type==='classes') html=classes.length?th(['ID','Subject','Tutor','Venue','Time'])+classes.map(c=>`<tr><td>${c.id}</td><td>${c.subject}</td><td>${c.tutor||''}</td><td>${c.venue||''}</td><td>${c.time||''}</td></tr>`).join('')+'</tbody></table>':'<p>No classes.</p>';
+  else if(type==='users'){ let uk=Object.keys(users); html=uk.length?th(['Username','Email','Role','Status'])+uk.map(k=>`<tr><td>${k}</td><td>${users[k].email||''}</td><td><span class='badge b-${users[k].role}'>${users[k].role}</span></td><td>${users[k].status||'approved'}</td></tr>`).join('')+'</tbody></table>':'<p>No users.</p>'; }
+  else if(type==='enrollments') html=enrollments.length?th(['Student','Username','Class ID','Subject'])+enrollments.map(e=>{ let c=classes.find(x=>x.id===(e.class_id||e.classID)); let rec=getStudentByUsername(e.username); return`<tr><td>${rec?`${rec.name} ${rec.surname||''}`.trim():e.username}</td><td>${e.username}</td><td>${e.class_id||e.classID}</td><td>${c?c.subject:'N/A'}</td></tr>`; }).join('')+'</tbody></table>':'<p>No enrollments.</p>';
+  else if(type==='attendance') html=attendance.length?th(['Student','Class','Date','Status'])+attendance.map(a=>{ let c=classes.find(x=>x.id===(a.class_id||a.classID)); let rec=getStudentByUsername(a.username); let b=a.status==='Present'?'b-present':a.status==='Absent'?'b-absent':'b-late'; return`<tr><td>${rec?`${rec.name} ${rec.surname||''} (${a.username})`.trim():a.username}</td><td>${c?c.subject:(a.class_id||a.classID)}</td><td>${a.date}</td><td><span class='badge ${b}'>${a.status}</span></td></tr>`; }).join('')+'</tbody></table>':'<p>No attendance records.</p>';
+  else if(type==='assessments') html=assessments.length?th(['Student','Subject','Assessment','Mark','Grade'])+assessments.map(a=>{ let c=classes.find(x=>x.id===(a.class_id||a.classID)); let rec=getStudentByUsername(a.username); let g=grade(a.mark); return`<tr><td>${rec?`${rec.name} ${rec.surname||''} (${a.username})`.trim():a.username}</td><td>${c?c.subject:(a.class_id||a.classID)}</td><td>${a.name}</td><td>${a.mark}%</td><td><span class='g-${g}'>${g}</span></td></tr>`; }).join('')+'</tbody></table>':'<p>No results.</p>';
+  out.innerHTML=html;
+}
+
+async function showPage(p){
+  ['dashboard','userMgmt','studentForm','tutorForm','classForm','enrollmentAdmin','attendanceAdmin','assessmentsAdmin','reports'].forEach(x=>document.getElementById(x).classList.add('hidden'));
+  document.getElementById(p).classList.remove('hidden');
+  if(p==='dashboard') await updateDash();
+  if(p==='userMgmt'){ await rl(); renderUsers(); }
+  if(p==='studentForm'){ await rl(); renderStudents(); }
+  if(p==='tutorForm'){ await rl(); renderTutors(); loadTutorSel(); }
+  if(p==='classForm'){ await rl(); renderClasses(); loadTutorSel(); }
+  if(p==='enrollmentAdmin') await loadEnrAdmin();
+  if(p==='attendanceAdmin') await loadAttAdmin();
+  if(p==='assessmentsAdmin') await loadAssAdmin();
+}
+
+async function loadStudentPortal(){
+  await rl();
+  let list=document.getElementById('spClassList');
+  if(!classes.length){list.innerHTML="<p style='color:rgba(255,255,255,0.4);font-size:14px;'>No classes available yet.</p>";return;}
+  list.innerHTML=classes.map(c=>{ let enr=enrollments.find(e=>e.username===currentUser.username&&(e.class_id||e.classID)===c.id); return`<div class='sp-item'><div><div class='spi-name'>📚 ${c.subject}</div><div class='spi-meta'>🏫 ${c.venue||'TBA'} &nbsp;|&nbsp; 👨‍🏫 ${c.tutor||'TBA'} &nbsp;|&nbsp; 🕐 ${c.time?new Date(c.time).toLocaleString():'TBA'}</div></div>${enr?`<span class='sp-enroll sp-e-yes'>✅ Enrolled</span>`:`<span class='sp-enroll sp-e-no' onclick='selfEnroll("${c.id}")'>+ Enroll</span>`}</div>`; }).join('');
+}
+
+async function selfEnroll(classID){
+  await rl();
+  if(enrollments.find(e=>e.username===currentUser.username&&(e.class_id||e.classID)===classID)){alert('Already enrolled!');return;}
+  await db.from('enrollments').insert({username:currentUser.username,class_id:classID});
+  await loadStudentPortal();
+}
+
+const SP_PAGES=['spHome','spClasses','spTutors','spProgress','spProfile'];
+function showSpHome(){ SP_PAGES.forEach(p=>document.getElementById(p).classList.add('hidden')); document.getElementById('spHome').classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'}); }
+
+async function showSp(id){
+  await rl();
+  SP_PAGES.forEach(p=>document.getElementById(p).classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+  if(id==='spClasses') await loadStudentPortal();
+  if(id==='spTutors'){ let el=document.getElementById('spTutorList'); el.innerHTML=tutors.length?tutors.map(t=>`<div class='sp-item'><div><div class='spi-name'>👨‍🏫 ${t.name}</div><div class='spi-meta'>${t.subject||'General'} &nbsp;|&nbsp; ${t.email||'N/A'}</div></div><span class='sp-enroll sp-e-yes'>${t.subject||'Tutor'}</span></div>`).join(''):"<p style='color:rgba(255,255,255,0.4);font-size:14px;'>No tutors listed.</p>"; }
+  if(id==='spProgress'){
+    let myEnr=enrollments.filter(e=>e.username===currentUser.username);
+    document.getElementById('spAttSummary').innerHTML=!myEnr.length?`<p style='color:rgba(255,255,255,0.4);font-size:14px;'>Not enrolled yet.</p>`
+      :myEnr.map(e=>{ let cls=classes.find(c=>c.id===(e.class_id||e.classID)); let myAtt=attendance.filter(a=>a.username===currentUser.username&&(a.class_id||a.classID)===(e.class_id||e.classID)); let present=myAtt.filter(a=>a.status==='Present').length; let total=myAtt.length; let pct=total>0?Math.round(present/total*100):0; return`<div style='background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:14px;margin-bottom:8px;'><div style='font-weight:600;font-size:14px;'>📚 ${cls?cls.subject:(e.class_id||e.classID)}</div><div style='color:rgba(255,255,255,0.5);font-size:12px;margin-top:3px;'>${present} present / ${total} sessions</div><div class='prog-bg'><div class='prog-fill' style='width:${pct}%'></div></div><div style='color:rgba(255,255,255,0.5);font-size:12px;'>${pct}% attendance</div></div>`; }).join('');
+    let myRes=assessments.filter(a=>a.username===currentUser.username);
+    document.getElementById('spResultsList').innerHTML=!myRes.length?`<p style='color:rgba(255,255,255,0.4);font-size:14px;'>No results yet.</p>`
+      :myRes.map(a=>{ let cls=classes.find(c=>c.id===(a.class_id||a.classID)); let g=grade(a.mark); return`<div style='background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;'><div><div style='font-weight:600;font-size:14px;'>🏆 ${a.name}</div><div style='color:rgba(255,255,255,0.5);font-size:12px;margin-top:3px;'>${cls?cls.subject:(a.class_id||a.classID)} | ${a.date||''}</div></div><div style='text-align:center;'><div style='font-size:20px;font-weight:700;'>${a.mark}%</div><span class='g-${g}'>${g}</span></div></div>`; }).join('');
+  }
+  if(id==='spProfile') loadProfileForm();
+}
+
+function loadProfileForm(){
+  let rec=getStudentByUsername(currentUser.username), userAcc=users[currentUser.username];
+  document.getElementById('spProfileAvatar').innerText=rec?rec.name.charAt(0).toUpperCase():currentUser.username.charAt(0).toUpperCase();
+  document.getElementById('pfUsername').value=currentUser.username;
+  document.getElementById('pfName').value=rec?(rec.name||''):'';
+  document.getElementById('pfSurname').value=rec?(rec.surname||''):'';
+  document.getElementById('pfPhone').value=rec?(rec.phone||''):'';
+  document.getElementById('pfEmail').value=rec?(rec.email||''):(userAcc?userAcc.email||'':'');
+  document.getElementById('pfPass').value=''; document.getElementById('pfConfirm').value=''; document.getElementById('pfMsg').innerText='';
+}
+
+async function saveProfile(){
+  await rl();
+  const name=document.getElementById('pfName').value.trim(), surname=document.getElementById('pfSurname').value.trim(),
+    phone=document.getElementById('pfPhone').value.trim(), email=document.getElementById('pfEmail').value.trim(),
+    pass=document.getElementById('pfPass').value.trim(), confirm=document.getElementById('pfConfirm').value.trim(),
+    msg=document.getElementById('pfMsg');
+  if(!name){msg.innerText='First name cannot be empty.';msg.style.color='#ff6b6b';return;}
+  if(pass&&pass!==confirm){msg.innerText='Passwords do not match.';msg.style.color='#ff6b6b';return;}
+  if(students.findIndex(s=>s.username===currentUser.username)>-1)
+    await db.from('students').update({name,surname,phone,email}).eq('username',currentUser.username);
+  else { let autoID='S'+(students.length+1).toString().padStart(3,'0'); await db.from('students').insert({id:autoID,name,surname,phone,email,username:currentUser.username}); }
+  let userUpdate={email}; if(pass) userUpdate.password=pass;
+  await db.from('users').update(userUpdate).eq('username',currentUser.username);
+  document.getElementById('spWelcome').innerText='Welcome back, '+name+'! 👋';
+  document.getElementById('spProfileAvatar').innerText=name.charAt(0).toUpperCase();
+  msg.innerText='Profile updated!'; msg.style.color='#4ade80';
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+window.onload = async () => {
+  await checkDbConnection();
+
+  // Listen for Supabase password recovery event (triggered when user clicks email link)
+  db.auth.onAuthStateChange((event) => {
+    if(event === 'PASSWORD_RECOVERY'){
+      goAuth('resetPage');
+    }
+  });
+};
+</script>
+</body>
+</html>
